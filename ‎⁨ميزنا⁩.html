@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ميزنا</title>
+<meta name="claude:search" content="ميزنا: تطبيق عربي لحساب مصاريف السكن المشترك بالدينار الكويتي، مع الإجازات والتسويات وإغلاق الشهر. Shared expense splitter for flatmates.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--bg:#f1f4f3;--card:#fff;--tx:#17201e;--mu:#69756f;--ac:#0b6e69;--ln:#dde4e1;--pos:#197a45;--neg:#b63d32}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1211;--card:#19211f;--tx:#edf3f1;--mu:#98a6a0;--ac:#43b5ab;--ln:#2b3633;--pos:#57c98a;--neg:#f0857a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1211;--card:#19211f;--tx:#edf3f1;--mu:#98a6a0;--ac:#43b5ab;--ln:#2b3633;--pos:#57c98a;--neg:#f0857a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"SF Arabic","Geeza Pro",Tahoma,sans-serif}
+main{max-width:560px;margin:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px 110px}
+h1{margin:6px 0 12px;font-size:30px}h3{margin:20px 4px 8px;font-size:15px;color:var(--mu)}
+.c{background:var(--card);border-radius:14px;padding:4px 14px;margin-bottom:10px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--ln)}.r:last-child{border:0}
+small,.mu{color:var(--mu)}.pos{color:var(--pos)}.neg{color:var(--neg)}
+.big{font-size:40px;font-weight:700;color:var(--ac)}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;min-width:0;padding:11px;border:1px solid var(--ln);border-radius:10px;background:var(--card)}
+label{display:block;margin:10px 0 4px}label.r{margin:0}input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+button{border:0;border-radius:10px;padding:9px 14px;background:var(--bg);color:var(--ac);min-height:44px}
+.p{width:100%;background:var(--ac);color:var(--card);font-weight:700;margin:8px 0;min-height:52px}.d{color:var(--neg)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--ln);padding:4px 0 calc(env(safe-area-inset-bottom) + 4px)}
+nav button{background:none;color:var(--mu);flex:1;max-width:110px;font-size:12px;padding:2px}nav b{display:block;font-size:21px}nav .on{color:var(--ac)}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--tx);width:min(92vw,420px)}
+</style></head><body><main id="m"></main><nav id="n"></nav><dialog id="dl"></dialog>
+<script>
+/*CORE*/
+const toFils=v=>{v=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').trim();if(!/^\d{1,9}(\.\d{0,3})?$/.test(v))return NaN;const[a,b='']=v.split('.');return +a*1000+ +(b+'000').slice(0,3)};
+const kd=f=>(f<0?'-':'')+Math.floor(Math.abs(f)/1000)+'.'+String(Math.abs(f)%1000).padStart(3,'0');
+function split(amt,ids,rot){const n=ids.length,b=Math.floor(amt/n),x=amt-b*n,o={};ids.forEach((id,i)=>o[id]=b+(((i-rot%n+n)%n)<x?1:0));return o}
+function balances(exps,opening={}){const t={},g=id=>t[id]||(t[id]={paid:0,share:0,open:0,net:0});
+for(const e of exps){g(e.payer).paid+=e.amount;for(const id in e.shares)g(id).share+=e.shares[id]}
+for(const id in opening)g(id).open=opening[id];
+for(const id in t){const x=t[id];x.net=x.paid-x.share+x.open}return t}
+/* أقل عدد تحويلات: أكبر عدد من المجموعات التي مجموعها صفر */
+function settle(bal){const a=Object.entries(bal).map(([id,x])=>[id,x.net]).filter(x=>x[1]);const out=[];
+const greedy=g=>{g=g.map(x=>[...x]);for(;;){g.sort((p,q)=>p[1]-q[1]);const d=g[0],c=g[g.length-1];if(!d||d[1]>=0)break;const v=Math.min(-d[1],c[1]);out.push({from:d[0],to:c[0],amt:v});d[1]+=v;c[1]-=v}};
+const n=a.length;if(n>18){greedy(a);return out}
+const N=1<<n,sum=new Array(N).fill(0),dp=new Array(N).fill(0);
+for(let m=1;m<N;m++){const low=31-Math.clz32(m&-m);sum[m]=sum[m&(m-1)]+a[low][1];for(let i=0;i<n;i++)if(m>>i&1)dp[m]=Math.max(dp[m],dp[m^(1<<i)]);if(!sum[m])dp[m]++}
+let m=N-1,group=[];while(m){const want=dp[m]-(sum[m]?0:1);let i=0;while(!(m>>i&1&&dp[m^(1<<i)]===want))i++;group.push(a[i]);m^=1<<i;if(!sum[m]){greedy(group);group=[]}}
+return out}
+/*END*/
+const KEY='meizna1',$=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const mName=m=>new Date(m+'-15').toLocaleDateString('ar-KW-u-nu-latn-ca-gregory',{month:'long',year:'numeric'});
+function demo(){const m=today().slice(0,7),s={v:1,seq:0,res:['أحمد','محمود','محمد','خالد'].map((name,i)=>({id:'r'+i,name,paused:false,deleted:false})),leaves:[{id:'l1',rid:'r3',from:m+'-10',to:m+'-20'}],exp:[],arch:{},carry:{},log:[]};
+[['إيجار الإنترنت','16.000','02','r0','r0 r1 r2 r3'],['أغراض الجمعية','12.000','12','r1','r0 r1 r2'],['ماء وغاز','10.000','22','r2','r0 r1 r2']].forEach(([title,v,d,payer,p])=>{const amount=toFils(v);s.exp.push({id:uid(),title,amount,date:m+'-'+d,payer,shares:split(amount,p.split(' '),s.seq++),log:[]})});return s}
+let S,canSave=true;try{const r=localStorage.getItem(KEY);S=r?JSON.parse(r):demo()}catch(e){S=demo();canSave=false}
+const save=()=>{try{if(!canSave)throw 0;localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alertBox('تعذّر الحفظ على هذا الجهاز. انسخ نسخة احتياطية الآن.')}};
+let view='home',month=today().slice(0,7),edit=null,q='',fm='',fr='',yes;
+const R=id=>S.res.find(r=>r.id===id)||{name:'؟'},nm=id=>esc(R(id).name);
+const onLeave=(id,d)=>S.leaves.some(l=>l.rid===id&&d>=l.from&&d<=l.to);
+const living=()=>S.res.filter(r=>!r.deleted);
+const status=r=>r.paused?'متوقف':onLeave(r.id,today())?'في إجازة':'نشط';
+const defaults=d=>living().filter(r=>!r.paused&&!onLeave(r.id,d)).map(r=>r.id);
+const inMonth=m=>S.exp.filter(e=>e.date.startsWith(m));
+function report(m){if(S.arch[m])return S.arch[m];const exps=inMonth(m),bal=balances(exps,S.carry[m]),names={};
+[...living().map(r=>r.id),...Object.keys(bal)].forEach(id=>{names[id]=R(id).name;bal[id]=bal[id]||{paid:0,share:0,open:0,net:0}});
+return{exps,bal,names,tr:settle(bal),total:exps.reduce((a,e)=>a+e.amount,0)}}
+const sign=n=>n>0?`<b class="pos">له ${kd(n)}</b>`:n<0?`<b class="neg">عليه ${kd(-n)}</b>`:'<b class="mu">خالص</b>';
+const row=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`;
+const card=h=>`<div class="c">${h||'<p class="mu">لا توجد بيانات بعد.</p>'}</div>`;
+const btn=(t,a,c='')=>`<button class="${c}" onclick="${a}">${t}</button>`;
+function ask(msg,fn){yes=fn;$('#dl').innerHTML=`<p>${msg}</p>${btn('تأكيد','dl.close();yes()','p')}${btn('إلغاء','dl.close()')}`;$('#dl').showModal()}
+function alertBox(msg){$('#dl').innerHTML=`<p>${msg}</p>${btn('حسناً','dl.close()','p')}`;if(!$('#dl').open)$('#dl').showModal()}
+const monthPick=()=>`<input type="month" aria-label="الشهر" value="${month}" onchange="month=this.value||month;render()">`;
+const balCards=r=>Object.keys(r.bal).map(id=>card(row(`<b>${esc(r.names[id])}</b>`,sign(r.bal[id].net))+row('دفع',kd(r.bal[id].paid))+row('حصته',kd(r.bal[id].share))+(r.bal[id].open?row('رصيد مرحّل',sign(r.bal[id].open)):''))).join('');
+const transfers=r=>card(r.tr.map(t=>row(`<b>${esc(r.names[t.from])}</b> يدفع إلى <b>${esc(r.names[t.to])}</b>`,kd(t.amt)+' د.ك')).join('')||'<p>لا توجد تحويلات مطلوبة.</p>')+(r.tr.length?`<p class="mu">إجمالي التحويلات: ${kd(r.tr.reduce((a,t)=>a+t.amt,0))} د.ك</p>`:'');
+const expRow=(e,names,open)=>`<div class="r"><span><b>${esc(e.title)}</b><br><small>${e.date}، دفع ${esc(names?names[e.payer]:R(e.payer).name)}<br>${Object.entries(e.shares).map(([i,v])=>esc(names?names[i]:R(i).name)+' '+kd(v)).join('، ')}${e.log.length?'<br>عُدّل: '+e.log.map(esc).join(' | '):''}</small></span><span><b>${kd(e.amount)}</b>${open?`<br>${btn('تعديل',`go('add','${e.id}')`)}${btn('حذف',`delExp('${e.id}')`,'d')}`:''}</span></div>`;
+function filtered(){return S.exp.concat(Object.values(S.arch).flatMap(a=>a.exps.map(e=>({...e,names:a.names})))).filter(e=>{const n=e.names||{},p=n[e.payer]||R(e.payer).name;return(!q||(e.title+' '+p).includes(q))&&(!fm||e.date.startsWith(fm))&&(!fr||e.payer===fr||fr in e.shares)}).sort((a,b)=>b.date.localeCompare(a.date))}
+const list=()=>card(filtered().map(e=>expRow(e,e.names,!e.names)).join(''));
+const opts=(sel,all=living())=>all.map(r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${esc(r.name)}</option>`).join('');
+const V={
+home(){const r=report(month);return`<h1>ميزنا</h1>${monthPick()}${S.arch[month]?'<p class="mu">شهر مغلق، للعرض فقط.</p>':''}<p class="mu">مصروفات ${mName(month)}</p><div class="big">${kd(r.total)} <small>د.ك</small></div>${card(row('إجمالي المدفوع',kd(r.total))+row('عدد المصروفات',r.exps.length)+row('السكان النشطون',living().filter(x=>status(x)==='نشط').length))}<h3>أرصدة السكان</h3>${balCards(r)}`},
+add(){const e=S.exp.find(x=>x.id===edit),d=e?e.date:today(),sel=e?Object.keys(e.shares):defaults(d);
+const who=S.res.filter(r=>!r.deleted||sel.includes(r.id)||(e&&e.payer===r.id));
+return`<h1>${e?'تعديل مصروف':'إضافة مصروف'}</h1><label>الوصف<input id="t" value="${e?esc(e.title):''}"></label><label>المبلغ (د.ك)<input id="a" inputmode="decimal" placeholder="0.000" value="${e?kd(e.amount):''}" oninput="preview()"></label><label>التاريخ<input id="d" type="date" value="${d}" onchange="redo()"></label><label>من دفع؟<select id="py">${opts(e&&e.payer,who)}</select></label><h3>المشتركون</h3>${btn('تحديد الجميع','all_(true)')} ${btn('إلغاء الكل','all_(false)')}${card(who.map(r=>`<label class="r"><span>${esc(r.name)} <small data-s="${r.id}"></small></span><input type="checkbox" value="${r.id}" ${sel.includes(r.id)?'checked':''} onchange="touched=1;preview()"></label>`).join(''))}<p id="pv" class="mu"></p>${btn('حفظ المصروف','saveExp()','p')}`},
+log(){return`<h1>سجل المصروفات</h1><input placeholder="ابحث بالوصف أو اسم الدافع" value="${esc(q)}" oninput="q=this.value;$('#ls').innerHTML=list()"><label>الشهر<input type="month" value="${fm}" onchange="fm=this.value;render()"></label><label>الساكن<select onchange="fr=this.value;render()"><option value="">الجميع</option>${opts(fr,S.res)}</select></label><div id="ls">${list()}</div>`},
+set(){const r=report(month),closed=S.arch[month];return`<h1>الحسابات والتسويات</h1>${monthPick()}<h3>من يدفع لمن؟</h3>${transfers(r)}${btn('مشاركة ملخص الشهر على واتساب','share()','p')}${closed?'<p class="mu">هذا الشهر مغلق.</p>':btn('إغلاق حساب الشهر','review()','p')}<h3>المراجعة</h3>${balCards(r)}`},
+more(){return`<h1>المزيد</h1>${[['ppl','السكان'],['lv','الإجازات'],['arc','الأرشيف والأشهر السابقة'],['cfg','الإعدادات']].map(([v,t])=>btn(t,`go('${v}')`,'p')).join('')}`},
+ppl(){return`<h1>السكان</h1><input id="nn" placeholder="اسم الساكن الجديد">${btn('إضافة ساكن','addRes()','p')}${living().map(r=>card(`<div class="r"><input aria-label="الاسم" value="${esc(r.name)}" onchange="rename('${r.id}',this.value)"><small>${status(r)}</small></div><div class="r">${btn(r.paused?'تفعيل':'إيقاف مؤقت',`pause('${r.id}')`)}${btn('حذف',`delRes('${r.id}')`,'d')}</div>`)).join('')}`},
+lv(){return`<h1>الإجازات</h1><label>الساكن<select id="lr">${opts()}</select></label><label>من<input id="lf" type="date" value="${today()}"></label><label>إلى<input id="lt" type="date" value="${today()}"></label>${btn('إضافة إجازة','addLeave()','p')}${card(S.leaves.map(l=>row(`<b>${nm(l.rid)}</b><br><small>${l.from} إلى ${l.to}</small>`,btn('حذف',`delLeave('${l.id}')`,'d'))).join(''))}`},
+arc(){return`<h1>الأرشيف</h1>${Object.keys(S.arch).sort().reverse().map(m=>btn(mName(m),`month='${m}';go('arcv')`,'p')).join('')||card('<p class="mu">لم تغلق أي شهر بعد.</p>')}`},
+arcv(){const r=S.arch[month];return`<h1>${mName(month)}</h1><p class="mu">أُغلق في ${r.closed}. الإجمالي ${kd(r.total)} د.ك</p>${transfers(r)}${btn('مشاركة الملخص','share()','p')}${balCards(r)}<h3>المصروفات والمشتركون</h3>${card(r.exps.map(e=>expRow(e,r.names)).join(''))}`},
+cfg(){return`<h1>الإعدادات</h1><p>البيانات محفوظة على هذا الجهاز فقط. خذ نسخة احتياطية بانتظام.</p>${btn('مشاركة أو نسخ النسخة الاحتياطية','backup()','p')}<label>للاستعادة: الصق النص هنا<textarea id="bk" rows="4"></textarea></label><label>أو اختر ملف النسخة<input type="file" accept=".json,.txt" onchange="this.files[0].text().then(t=>bk.value=t)"></label>${btn('استعادة البيانات','restore()','p')}${btn('مسح كل البيانات والبدء من جديد','wipe()','d')}`}};
+let touched=0;
+function go(v,id){view=v;edit=id||null;touched=0;render();scrollTo(0,0)}
+function render(){$('#m').innerHTML=V[view]();$('#n').innerHTML=[['home','⌂','الرئيسية'],['log','☰','السجل'],['add','⊕','إضافة'],['set','⇄','التسوية'],['more','⋯','المزيد']].map(([v,i,t])=>`<button class="${v===view?'on':''}" onclick="go('${v}')"><b>${i}</b>${t}</button>`).join('');if(view==='add')preview()}
+const picked=()=>[...document.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value);
+function all_(v){document.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=v);touched=1;preview()}
+function redo(){if(!edit&&!touched){const s=defaults($('#d').value);document.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=s.includes(x.value))}preview()}
+const rotOf=()=>{const e=S.exp.find(x=>x.id===edit);return e&&e.rot!=null?e.rot:S.seq};
+function preview(){const a=toFils($('#a').value),p=picked(),s=a>0&&p.length?split(a,p,rotOf()):{};document.querySelectorAll('[data-s]').forEach(x=>x.textContent=(onLeave(x.dataset.s,$('#d').value)?'(في إجازة) ':'')+(x.dataset.s in s?kd(s[x.dataset.s]):''));$('#pv').textContent=p.length+' مشتركين'}
+function saveExp(){const title=$('#t').value.trim(),amount=toFils($('#a').value),date=$('#d').value,payer=$('#py').value,p=picked();
+if(!title||!(amount>0)||!date||!payer||!p.length)return alertBox('أكمل الوصف، ومبلغاً أكبر من صفر (حتى 3 خانات)، والتاريخ، والدافع، ومشتركاً واحداً على الأقل.');
+if(S.arch[date.slice(0,7)])return alertBox('هذا الشهر مغلق. اختر تاريخاً في شهر مفتوح.');
+const old=S.exp.find(x=>x.id===edit),rot=rotOf(),e={id:old?old.id:uid(),title,amount,date,payer,rot,shares:split(amount,p,rot),log:old?[...old.log,`${today()}: كان ${old.title} ${kd(old.amount)} (${old.date}) دفعه ${R(old.payer).name}، المشتركون ${Object.keys(old.shares).map(i=>R(i).name).join(' و')}`]:[]};
+if(old)S.exp[S.exp.indexOf(old)]=e;else{S.exp.push(e);S.seq++}month=date.slice(0,7);save();go('log')}
+function delExp(id){const e=S.exp.find(x=>x.id===id);ask(`حذف «${esc(e.title)}» بمبلغ ${kd(e.amount)}؟`,()=>{S.log.push({at:today(),deleted:e});S.exp=S.exp.filter(x=>x!==e);save();render()})}
+function addRes(){const n=$('#nn').value.trim();if(!n)return;S.res.push({id:'r'+uid(),name:n,paused:false,deleted:false});save();render()}
+function rename(id,n){if(n.trim())R(id).name=n.trim();save();render()}
+function pause(id){R(id).paused=!R(id).paused;save();render()}
+function delRes(id){ask(`حذف ${nm(id)}؟ تبقى سجلاته المالية كما هي.`,()=>{R(id).deleted=true;save();render()})}
+function addLeave(){const rid=$('#lr').value,from=$('#lf').value,to=$('#lt').value;if(!rid||!from||!to||to<from)return alertBox('تأكد أن تاريخ النهاية ليس قبل البداية.');S.leaves.push({id:uid(),rid,from,to});save();render()}
+function delLeave(id){ask('حذف هذه الإجازة؟ لن تتغير المصروفات السابقة.',()=>{S.leaves=S.leaves.filter(l=>l.id!==id);save();render()})}
+function review(){const r=report(month);if(!r.exps.length&&!r.tr.length)return alertBox('لا توجد حسابات لإغلاقها في هذا الشهر.');
+$('#dl').innerHTML=`<h3>مراجعة ${mName(month)}</h3><p>${r.exps.length} مصروفات، الإجمالي ${kd(r.total)} د.ك</p>${Object.keys(r.bal).map(i=>row(esc(r.names[i]),sign(r.bal[i].net))).join('')}${transfers(r)}<label class="r"><span>ترحيل الأرصدة إلى الشهر التالي (فعّله فقط إذا لم تُسدَّد)</span><input type="checkbox" id="cr"></label>${btn('تأكيد الإغلاق','closeMonth(cr.checked)','p')}${btn('إلغاء','dl.close()')}`;$('#dl').showModal()}
+const next=m=>{let[y,n]=m.split('-').map(Number);n++;if(n>12){n=1;y++}return y+'-'+String(n).padStart(2,'0')};
+function closeMonth(carry){const r=report(month);let t=next(month);while(S.arch[t])t=next(t);
+S.arch[month]=JSON.parse(JSON.stringify({...r,closed:today(),carriedTo:carry?t:null}));
+if(carry){const c=S.carry[t]||(S.carry[t]={});for(const i in r.bal)if(r.bal[i].net)c[i]=(c[i]||0)+r.bal[i].net}
+S.exp=S.exp.filter(e=>!e.date.startsWith(month));save();$('#dl').close();month=t;go('home')}
+function summary(){const r=report(month);return[`*ميزنا: ملخص ${mName(month)}*`,`إجمالي المصروفات: ${kd(r.total)} د.ك`,'',...Object.keys(r.bal).map(i=>{const b=r.bal[i];return`*${r.names[i]}*\nدفع: ${kd(b.paid)}\nنصيبه: ${kd(b.share)}${b.open?'\nمرحّل: '+kd(b.open):''}\nالرصيد: ${b.net>0?'له '+kd(b.net):b.net<0?'عليه '+kd(-b.net):'خالص'}`}),'','*التحويلات المطلوبة*',...r.tr.map(t=>`${r.names[t.from]} يدفع إلى ${r.names[t.to]}: ${kd(t.amt)} د.ك`),`إجمالي التسويات: ${kd(r.tr.reduce((a,t)=>a+t.amt,0))} د.ك`].join('\n')}
+function send(text){const fallback=()=>{$('#dl').innerHTML=`<textarea id="cp" rows="10" readonly>${esc(text)}</textarea>${btn('نسخ النص',"cp.select();document.execCommand('copy');this.textContent='تم النسخ'",'p')}<p><a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">فتح واتساب</a></p>${btn('إغلاق','dl.close()')}`;$('#dl').showModal()};
+if(navigator.share)navigator.share({text}).catch(e=>{if(e.name!=='AbortError')fallback()});else fallback()}
+const share=()=>send(summary()),backup=()=>send(JSON.stringify(S));
+function restore(){let d;try{d=JSON.parse($('#bk').value);if(d.v!==1||!Array.isArray(d.res)||!Array.isArray(d.exp)||!d.arch||!d.carry||!d.leaves)throw 0}catch(e){return alertBox('النص ليس نسخة احتياطية صالحة من ميزنا.')}ask('ستحل هذه النسخة محل البيانات الحالية.',()=>{S=d;canSave=true;save();go('home')})}
+function wipe(){ask('مسح كل السكان والمصروفات والأرشيف نهائياً؟',()=>{S={v:1,seq:0,res:[],leaves:[],exp:[],arch:{},carry:{},log:[]};canSave=true;save();go('ppl')})}
+render();
+if('serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
